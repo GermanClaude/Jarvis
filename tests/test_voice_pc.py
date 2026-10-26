@@ -246,6 +246,18 @@ class PcToolTests(unittest.TestCase):
         self.assertEqual(self.gui.calls[-1], ("press", ("volumeup",), {"presses": 3}))
 
 
+# ================================================================ Anbieterwechsel
+class ForeignBlockTests(unittest.TestCase):
+    def test_claude_never_sees_deepseek_reasoning(self):
+        from jarvis.llm import AnthropicBackend
+
+        history = [{"role": "user", "content": "Hi"},
+                   {"role": "assistant", "content": [{"type": "reasoning", "text": "…"}, {"type": "text", "text": "Hallo"}]}]
+        cleaned = AnthropicBackend._without_foreign_blocks(history)
+        self.assertEqual(cleaned[1]["content"], [{"type": "text", "text": "Hallo"}])
+        self.assertEqual(history[1]["content"][0]["type"], "reasoning")  # Original bleibt unverändert
+
+
 # ================================================================ Bilder in Werkzeug-Ergebnissen
 class ToolImageTests(unittest.TestCase):
     def test_conversion_moves_tool_images_into_user_message(self):

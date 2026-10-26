@@ -21,7 +21,7 @@ except ImportError:
 
 PROVIDER_ENV = ["JARVIS_PROVIDER", "JARVIS_API_KEY", "JARVIS_MODEL", "JARVIS_BASE_URL", "ANTHROPIC_API_KEY",
                 "ANTHROPIC_AUTH_TOKEN", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GROQ_API_KEY",
-                "OPENROUTER_API_KEY", "MISTRAL_API_KEY", "OPENAI_API_KEY"]
+                "OPENROUTER_API_KEY", "MISTRAL_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_KEY"]
 for _name in PROVIDER_ENV:
     os.environ.pop(_name, None)
 
@@ -399,6 +399,38 @@ class FreeProviderTests(unittest.TestCase):
         self.assertEqual(out[4]["tool_call_id"], ids[1])  # fehlendes Ergebnis wird ergänzt
         self.assertEqual(out[5]["content"], "Danke")
 
+    def test_deepseek_passes_reasoning_back(self):
+        self.settings.provider, self.settings.model = "deepseek", "deepseek-flash"
+        transport = FakeTransport([
+            [chunk({"reasoning_content": "Ich sollte "}), chunk({"reasoning_content": "mir das merken."}),
+             chunk({"tool_calls": [{"index": 0, "id": "c1", "function": {
+                 "name": "remember", "arguments": '{"content": "Mag Pizza", "category": "vorliebe"}'}}]}),
+             chunk(finish="tool_calls")],
+            [chunk({"content": "Gemerkt."}), chunk(finish="stop")],
+        ])
+        events = []
+        self.jarvis(transport).chat(None, "Ich mag Pizza", emit=lambda e, d: events.append(e))
+        self.assertEqual(events[-1], "done")
+        self.assertIn("thinking", events)
+        assistant = [m for m in transport.requests[1]["messages"] if m["role"] == "assistant"][-1]
+        self.assertEqual(assistant["reasoning_content"], "Ich sollte mir das merken.")
+        self.assertNotIn("thinking", transport.requests[1])
+
+    def test_deepseek_falls_back_without_thinking(self):
+        self.settings.provider, self.settings.model = "deepseek", "deepseek-flash"
+        transport = FakeTransport([
+            LLMError("API-Fehler 400 (Missing reasoning_content in assistant message)", 400),
+            [chunk({"content": "Hallo!"}), chunk(finish="stop")],
+            [chunk({"content": "Noch da."}), chunk(finish="stop")],
+        ])
+        jarvis = self.jarvis(transport)
+        conv = jarvis.chat(None, "Hallo")
+        jarvis.chat(conv, "Bist du noch da?")
+        retry, later = transport.requests[1], transport.requests[2]
+        for request in (retry, later):  # ab dann für die ganze Sitzung ohne Nachdenken
+            self.assertEqual(request["thinking"], {"type": "disabled"})
+            self.assertTrue(all("reasoning_content" not in m for m in request["messages"]))
+
     def test_parse_json_object(self):
         self.assertEqual(parse_json_object('Hier: {"a": 1} fertig'), {"a": 1})
         self.assertIsNone(parse_json_object("kein json"))
@@ -417,6 +449,10 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual((s.provider, s.api_key), ("groq", "gsk_test"))
         self.assertTrue(s.base_url.startswith("https://api.groq.com"))
         self.assertIsNone(s.setup_problem())
+        os.environ.pop("GROQ_API_KEY")
+        os.environ["DEEPSEEK_API_KEY"] = "sk-ds"
+        s = Settings()
+        self.assertEqual((s.provider, s.base_url, s.model), ("deepseek", "https://api.deepseek.com", "deepseek-flash"))
         os.environ["JARVIS_PROVIDER"] = "ollama"
         s = Settings()
         self.assertEqual(s.provider, "ollama")

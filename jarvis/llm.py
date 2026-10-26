@@ -127,7 +127,7 @@ class AnthropicBackend:
         })
 
         def run():
-            with self.client.beta.messages.stream(messages=messages, **kwargs) as stream:
+            with self.client.beta.messages.stream(messages=self._without_foreign_blocks(messages), **kwargs) as stream:
                 for event in stream:
                     if event.type == "text":
                         emit("text", {"delta": event.text})
@@ -145,6 +145,15 @@ class AnthropicBackend:
 
         response = self._call(run)
         return Turn([block.to_dict() for block in response.content], response.stop_reason)
+
+    @staticmethod
+    def _without_foreign_blocks(messages: list[dict]) -> list[dict]:
+        """Nachdenk-Blöcke anderer Anbieter (z. B. DeepSeek) kennt Claude nicht."""
+        return [
+            {**m, "content": [b for b in m["content"] if b.get("type") != "reasoning"]}
+            if m["role"] == "assistant" and isinstance(m["content"], list) else m
+            for m in messages
+        ]
 
     def complete_json(self, prompt: str, schema: dict) -> dict | None:
         kwargs = self._fallbacks({
@@ -188,11 +197,13 @@ def _image_part(block: dict) -> dict:
     return {"type": "image_url", "image_url": {"url": f"data:{src['media_type']};base64,{src['data']}"}}
 
 
-def to_openai_messages(system: str, messages: list[dict]) -> list[dict]:
+def to_openai_messages(system: str, messages: list[dict], reasoning: bool = False) -> list[dict]:
     """Wandelt den Verlauf (Anthropic-Format) in Chat-Completions-Nachrichten um.
 
     Jeder Tool-Aufruf bekommt genau ein Ergebnis; verwaiste Ergebnisse werden verworfen.
     Serverseitige Claude-Blöcke (Denken, Websuche) aus älteren Gesprächen fallen weg.
+    ``reasoning``: das gespeicherte Nachdenken als ``reasoning_content`` mitschicken (DeepSeek
+    verlangt das bei Anfragen mit Werkzeugen, sonst Fehler 400).
     """
     out: list[dict] = [{"role": "system", "content": system}]
     pending: list[str] = []
@@ -219,6 +230,8 @@ def to_openai_messages(system: str, messages: list[dict]) -> list[dict]:
             if not text and not calls:
                 continue
             entry: dict = {"role": "assistant", "content": text or None}
+            if reasoning:
+                entry["reasoning_content"] = "".join(b.get("text", "") for b in content if b.get("type") == "reasoning")
             if calls:
                 entry["tool_calls"] = calls
                 pending.extend(c["id"] for c in calls)
@@ -267,6 +280,9 @@ class OpenAICompatBackend:
     def __init__(self, settings: Settings, transport: Transport | None = None) -> None:
         self.settings = settings
         self.transport = transport or self._http
+        # DeepSeek denkt standardmäßig nach und will das Nachdenken bei Werkzeug-Anfragen zurück.
+        # Lehnt die API den Verlauf trotzdem ab, schaltet Jarvis das Nachdenken für die Sitzung ab.
+        self.deepseek_thinking = settings.provider == "deepseek"
 
     # ------------------------------------------------------------ HTTP
     def _headers(self, stream: bool) -> dict:
@@ -354,14 +370,27 @@ class OpenAICompatBackend:
     def stream_turn(self, system: tuple[str, str], messages: list[dict], tools: list[dict], emit: Emit) -> Turn:
         payload: dict = {
             "model": self.settings.model,
-            "messages": to_openai_messages("\n\n".join(system), messages),
+            "messages": to_openai_messages("\n\n".join(system), messages, reasoning=self.deepseek_thinking),
             "max_tokens": self.settings.max_tokens,
             "stream": True,
         }
         if tools:
             payload["tools"] = to_openai_tools(tools)
+        if self.settings.provider == "deepseek" and not self.deepseek_thinking:
+            payload["thinking"] = {"type": "disabled"}
 
+        try:
+            return self._stream(payload, emit)
+        except LLMError as exc:
+            if not (self.deepseek_thinking and exc.status == 400 and "reasoning" in str(exc).lower()):
+                raise
+            # Älterer Verlauf ohne gespeichertes Nachdenken → ohne Nachdenken weitermachen.
+            self.deepseek_thinking = False
+            return self.stream_turn(system, messages, tools, emit)
+
+    def _stream(self, payload: dict, emit: Emit) -> Turn:
         text: list[str] = []
+        thoughts: list[str] = []
         calls: dict[int, dict] = {}
         finish = None
         for chunk in self.transport(payload):
@@ -369,6 +398,7 @@ class OpenAICompatBackend:
                 delta = choice.get("delta") or choice.get("message") or {}
                 reasoning = delta.get("reasoning_content") or delta.get("reasoning")
                 if isinstance(reasoning, str) and reasoning:
+                    thoughts.append(reasoning)
                     emit("thinking", {"delta": reasoning})
                 if isinstance(delta.get("content"), str) and delta["content"]:
                     text.append(delta["content"])
@@ -386,6 +416,8 @@ class OpenAICompatBackend:
                 finish = choice.get("finish_reason") or finish
 
         content: list[dict] = []
+        if thoughts and self.deepseek_thinking:
+            content.append({"type": "reasoning", "text": "".join(thoughts)})
         if "".join(text).strip():
             content.append({"type": "text", "text": "".join(text)})
         for index in sorted(calls):

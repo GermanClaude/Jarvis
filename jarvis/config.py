@@ -56,6 +56,8 @@ PROVIDERS: dict[str, Provider] = {
                            "meta-llama/llama-3.3-70b-instruct:free", "https://openrouter.ai/keys", True),
     "mistral": Provider("Mistral", "https://api.mistral.ai/v1", ("MISTRAL_API_KEY",),
                         "mistral-small-latest", "https://console.mistral.ai/api-keys", True),
+    "deepseek": Provider("DeepSeek", "https://api.deepseek.com", ("DEEPSEEK_API_KEY",), "deepseek-flash",
+                         "https://platform.deepseek.com/api_keys", False),
     "ollama": Provider("Ollama (lokal)", "http://127.0.0.1:11434/v1", (), "llama3.1",
                        "https://ollama.com", True),
     "openai": Provider("OpenAI-kompatibel", "", ("OPENAI_API_KEY",), "", "", False),

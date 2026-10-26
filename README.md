@@ -29,6 +29,7 @@ Mistral oder einem lokalen Modell (Ollama), oder kostenpflichtig mit Claude (Ant
 | **Groq** | kostenlos* | extrem schnell | <https://console.groq.com/keys> |
 | **OpenRouter** | kostenlos* (`:free`-Modelle) | viele Modelle zur Auswahl | <https://openrouter.ai/keys> |
 | **Mistral** | kostenlos* | europäischer Anbieter | <https://console.mistral.ai/api-keys> |
+| **DeepSeek** | kostenpflichtig, günstig | versteht Bilder (`deepseek-flash`), kann den PC steuern; Datenverarbeitung in China | <https://platform.deepseek.com/api_keys> |
 | **Ollama** | kostenlos | läuft komplett auf deinem PC, privat | <https://ollama.com> |
 | **Claude** (Anthropic) | ab 5 € Guthaben | beste Qualität bei langen Aufgaben | <https://console.anthropic.com/> |
 
@@ -96,8 +97,8 @@ Alle Einstellungen stehen in `~/jarvis-data/.env` (Vorlage: [`.env.example`](.en
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `JARVIS_PROVIDER` | automatisch | `gemini`, `groq`, `openrouter`, `mistral`, `ollama`, `anthropic` oder `openai` (beliebiger OpenAI-kompatibler Dienst). Ohne Angabe: der Anbieter, dessen Schlüssel gesetzt ist |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `ANTHROPIC_API_KEY` | – | Schlüssel des gewählten Anbieters (Ollama braucht keinen) |
+| `JARVIS_PROVIDER` | automatisch | `gemini`, `groq`, `openrouter`, `mistral`, `deepseek`, `ollama`, `anthropic` oder `openai` (beliebiger OpenAI-kompatibler Dienst). Ohne Angabe: der Anbieter, dessen Schlüssel gesetzt ist |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `ANTHROPIC_API_KEY` | – | Schlüssel des gewählten Anbieters (Ollama braucht keinen) |
 | `JARVIS_MODEL` | je nach Anbieter | Modell, z. B. `gemini-flash-latest`, `llama-3.3-70b-versatile`, `claude-opus-5-5`. Liste: `jarvis models` |
 | `JARVIS_BASE_URL` | je nach Anbieter | Adresse des Dienstes, z. B. Ollama auf dem PC: `http://192.168.178.20:11434/v1` |
 | `JARVIS_MAX_TOKENS` | `8192` | Maximale Antwortlänge (nicht für Claude) |

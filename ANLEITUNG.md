@@ -229,7 +229,8 @@ Am besten läuft das unter **Windows**. Hinweise zu Linux und macOS stehen in Ab
    ```
    `JARVIS_PC_CONTROL=1` erlaubt Jarvis Maus, Tastatur und Bildschirm. Damit Jarvis den Bildschirm
    **sehen** kann, braucht es ein Modell, das Bilder versteht: **Gemini** (kostenlos) oder
-   **Claude** (Premium, Abschnitt 4.5). Groq und die meisten kostenlosen OpenRouter-Modelle können das nicht.
+   **Claude** (Premium, Abschnitt 4.5) oder **DeepSeek** (`JARVIS_PROVIDER=deepseek`, `DEEPSEEK_API_KEY=...`,
+   günstig, Datenverarbeitung in China). Groq und die meisten kostenlosen OpenRouter-Modelle können das nicht.
 
    **Komplett kostenlos und ohne Limits** geht es nur mit einem lokalen Modell über **Ollama**
    (Abschnitt 3.4): Es läuft auf deinem eigenen PC, ohne Schlüssel und ohne Kontingent. Dafür
@@ -436,7 +437,7 @@ rm -rf ~/jarvis-data     # löscht auch dein Gedächtnis – vorher sichern!
 | Problem | Lösung |
 |---|---|
 | `Kein API-Schlüssel für … gefunden` | `~/jarvis-data/.env` prüfen: `JARVIS_PROVIDER` und der passende Schlüssel (z. B. `GEMINI_API_KEY=...`) ohne Leerzeichen und ohne Anführungszeichen. |
-| `Unbekannter Anbieter` | Bei `JARVIS_PROVIDER` einen dieser Werte eintragen: `gemini`, `groq`, `openrouter`, `mistral`, `ollama`, `anthropic`, `openai`. |
+| `Unbekannter Anbieter` | Bei `JARVIS_PROVIDER` einen dieser Werte eintragen: `gemini`, `groq`, `openrouter`, `mistral`, `deepseek`, `ollama`, `anthropic`, `openai`. |
 | `Kostenloses Limit erreicht oder zu viele Anfragen` | Kurz warten bzw. bis zum nächsten Tag. Oder einen zweiten Anbieter einrichten und `JARVIS_PROVIDER` wechseln. `JARVIS_REFLECT_EVERY=12` spart Anfragen. |
 | `Modell '…' nicht gefunden` | Anbieter haben ihr Modell-Angebot geändert: `jarvis models` zeigt die verfügbaren Modelle, eines davon bei `JARVIS_MODEL` eintragen. |
 | `API-Schlüssel ungültig` | Schlüssel neu kopieren (ohne Leerzeichen am Ende) oder beim Anbieter einen neuen erstellen. |
