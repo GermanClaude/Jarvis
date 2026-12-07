@@ -547,6 +547,13 @@ class Toolbox:
             return "\n".join(results) or "Keine Treffer."
 
     def _register_code(self) -> None:
+        # Code-Ausfuehrung schaltet JARVIS_ALLOW_SHELL=0 komplett ab - Python UND Shell.
+        # Begruendung: run_python ist keine Sandbox. Mit 'import os, subprocess' kann Python
+        # genau dasselbe wie run_shell (beliebige Befehle auf dem Geraet). run_python stehen
+        # zu lassen, waehrend die Shell "aus" ist, gaebe nur ein falsches Sicherheitsgefuehl.
+        if not self.settings.allow_shell:
+            return
+
         @self.add("run_python", (
             "Führe Python-Code aus (eigener Prozess) und gib stdout/stderr zurück. Für Berechnungen, "
             "Datenverarbeitung, Tests und Skripte."
@@ -556,9 +563,6 @@ class Toolbox:
         }, ["code"]))
         def run_python(code: str, timeout: int = 60) -> str:
             return _run([sys.executable, "-"], timeout=min(timeout, 600), cwd=self.settings.workspace, stdin=code)
-
-        if not self.settings.allow_shell:
-            return
 
         @self.add("run_shell", (
             "Führe einen Shell-Befehl auf dem Gerät aus (in Termux: pkg, git, python, node, ls …). "

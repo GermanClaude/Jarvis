@@ -395,7 +395,7 @@ nano ~/jarvis-data/.env
 
 Danach Jarvis neu starten. Alle Einstellungen sind im [README](README.md#einstellungen) erklärt.
 Beispiele: `JARVIS_MODEL=...` wählt ein anderes Modell, `JARVIS_REFLECT_EVERY=12` spart
-Anfragen (Jarvis lernt seltener im Hintergrund), `JARVIS_ALLOW_SHELL=0` verbietet Shell-Befehle.
+Anfragen (Jarvis lernt seltener im Hintergrund), `JARVIS_ALLOW_SHELL=0` verbietet Shell- und Python-Befehle.
 
 ---
 

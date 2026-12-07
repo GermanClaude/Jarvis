@@ -107,7 +107,7 @@ Alle Einstellungen stehen in `~/jarvis-data/.env` (Vorlage: [`.env.example`](.en
 | `JARVIS_USER_NAME` | – | Wie Jarvis dich nennt |
 | `JARVIS_WORKSPACE` | `~` | Arbeitsordner für Dateien & Code |
 | `JARVIS_EXTRA_ROOTS` | Handyspeicher | Weitere erlaubte Ordner (`:`-getrennt) |
-| `JARVIS_ALLOW_SHELL` | `1` | Shell-Befehle erlauben |
+| `JARVIS_ALLOW_SHELL` | `1` | Shell- und Python-Ausführung erlauben (`run_shell`, `run_python`) |
 | `JARVIS_WEB_TOOLS` | `1` | Websuche & Webseiten lesen |
 | `JARVIS_REFLECT_EVERY` | `6` | Nach so vielen Nachrichten lernt Jarvis im Hintergrund (kostet je eine Anfrage) |
 | `JARVIS_HOST` / `JARVIS_PORT` | `127.0.0.1` / `8765` | `0.0.0.0` macht Jarvis im WLAN erreichbar |
@@ -132,7 +132,10 @@ geschickt – mit Ollama bleibt alles in deinem eigenen Netz.
 - Vor Löschen und anderen nicht umkehrbaren Aktionen fragt Jarvis nach.
 - Standardmäßig ist der Server nur auf dem Handy selbst erreichbar. Wer ihn im WLAN freigibt,
   bekommt automatisch einen Zugangscode.
-- Mit `JARVIS_ALLOW_SHELL=0` lässt sich die Shell komplett abschalten.
+- Mit `JARVIS_ALLOW_SHELL=0` lassen sich Shell **und** Python-Ausführung komplett abschalten
+  (beides kann beliebige Befehle auf dem Gerät ausführen, darum hängen sie am selben Schalter).
+- Standardmäßig ist die Jarvis-API nur für Anfragen gleicher Herkunft erreichbar: Eine andere
+  Webseite im Browser kann Jarvis nicht fernsteuern (Schutz vor CSRF).
 
 ## Aufbau
 

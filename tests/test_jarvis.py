@@ -12,6 +12,7 @@ from jarvis.agent import Jarvis, trim_history
 from jarvis.brain import Brain
 from jarvis.config import Settings
 from jarvis.llm import LLMError, OpenAICompatBackend, parse_json_object, to_openai_messages
+from jarvis.server import is_cross_site_request
 from jarvis.tools import Toolbox, html_to_text, parse_ddg_results, validate
 
 try:  # Claude ist optional (requirements-claude.txt)
@@ -140,6 +141,16 @@ class ToolTests(unittest.TestCase):
         out, err = self.box.execute("run_python", {"code": "print(6*7)"})
         self.assertFalse(err)
         self.assertIn("42", out)
+
+    def test_code_tools_need_allow_shell(self):
+        # JARVIS_ALLOW_SHELL=0 schaltet BEIDE Code-Werkzeuge ab (Python ist keine Sandbox).
+        self.settings.allow_shell = False
+        box = Toolbox(self.brain, self.settings)
+        self.assertNotIn("run_python", box.tools)
+        self.assertNotIn("run_shell", box.tools)
+        out, err = box.execute("run_python", {"code": "print(1)"})
+        self.assertTrue(err)
+        self.assertIn("Unbekanntes Tool", out)
 
     def test_shell_blocklist(self):
         for cmd in ["rm  -rf   /", "rm -rf ~", "rm -rf $HOME/", "rm -r -f /*", "echo x; rm -rf / ", "mkfs.ext4 /dev/x"]:
@@ -459,6 +470,21 @@ class ConfigTests(unittest.TestCase):
         self.assertIsNone(s.setup_problem())  # lokal, kein Schlüssel nötig
         os.environ["JARVIS_PROVIDER"] = "quatsch"
         self.assertIn("Unbekannter Anbieter", Settings().setup_problem())
+
+
+class ServerSecurityTests(unittest.TestCase):
+    def test_is_cross_site_request(self):
+        X = is_cross_site_request
+        # Moderne Browser (Sec-Fetch-Site): nur gleiche Herkunft und direkte Aufrufe erlaubt.
+        self.assertFalse(X("same-origin", None, "127.0.0.1:8765"))
+        self.assertFalse(X("none", None, "127.0.0.1:8765"))
+        self.assertTrue(X("cross-site", None, "127.0.0.1:8765"))
+        self.assertTrue(X("same-site", None, "127.0.0.1:8765"))
+        # Aeltere Browser ohne Sec-Fetch-*: Origin gegen den angefragten Host pruefen.
+        self.assertFalse(X(None, "http://127.0.0.1:8765", "127.0.0.1:8765"))
+        self.assertTrue(X(None, "http://evil.example", "127.0.0.1:8765"))
+        # Nicht-Browser-Clients (curl, Skripte) senden keine dieser Kopfzeilen -> erlaubt.
+        self.assertFalse(X(None, None, "127.0.0.1:8765"))
 
 
 class WebToolTests(unittest.TestCase):

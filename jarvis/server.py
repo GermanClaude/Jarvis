@@ -25,6 +25,22 @@ MAX_BODY = 25 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
 
 
+def is_cross_site_request(sec_fetch_site: str | None, origin: str | None, host: str | None) -> bool:
+    """True, wenn die Anfrage von einer fremden Website kommt (Schutz vor CSRF).
+
+    Ohne das koennte eine beliebige Webseite, die der Nutzer im Browser desselben Geraets
+    oeffnet, per JavaScript an die lokale Jarvis-API posten (z. B. /api/chat) und so Befehle
+    ausloesen - auf localhost ganz ohne Zugangscode. Erlaubt werden nur Anfragen gleicher
+    Herkunft und direkte Aufrufe (Adressleiste); echte Nicht-Browser-Clients (curl, Skripte)
+    senden keine dieser Kopfzeilen und bleiben erlaubt.
+    """
+    if sec_fetch_site:  # moderne Browser: verlaesslichstes Signal
+        return sec_fetch_site not in {"same-origin", "none"}
+    if origin:  # aeltere Browser: Origin gegen den angefragten Host pruefen
+        return urlparse(origin).netloc != (host or "")
+    return False
+
+
 class Api:
     """Verbindet HTTP-Routen mit Brain, Toolbox und Agent."""
 
@@ -208,6 +224,13 @@ class Handler(BaseHTTPRequestHandler):
         supplied = header[7:] if header.startswith("Bearer ") else self.query.get("token", "")
         return hmac.compare_digest(supplied.encode(), self.token.encode())
 
+    def cross_site(self) -> bool:
+        return is_cross_site_request(
+            self.headers.get("Sec-Fetch-Site"),
+            self.headers.get("Origin"),
+            self.headers.get("Host"),
+        )
+
     # ------------------------------------------------------------ Dispatch
     def _dispatch(self, method: str) -> None:
         parsed = urlparse(self.path)
@@ -220,6 +243,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.serve_static(path)
             return self.send_json({"error": "Nicht gefunden"}, 404)
 
+        if self.cross_site():
+            return self.send_json({"error": "Anfrage von einer fremden Website abgelehnt."}, 403)
         if not self.authorized():
             return self.send_json({"error": "Nicht autorisiert"}, 401)
 
